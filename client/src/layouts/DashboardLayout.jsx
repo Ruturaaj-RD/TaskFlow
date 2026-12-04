@@ -37,10 +37,9 @@ function DashboardLayout() {
   }
 
   const navLinkClass = ({ isActive }) =>
-    `flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${
-      isActive
-        ? "bg-indigo-700 text-white shadow-sm"
-        : "text-slate-300 hover:bg-slate-800 hover:text-white"
+    `flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${isActive
+      ? "bg-indigo-700 text-white shadow-sm"
+      : "text-slate-300 hover:bg-slate-800 hover:text-white"
     }`;
 
   return (
@@ -87,6 +86,16 @@ function DashboardLayout() {
               <span className="text-lg">☷</span>
               <span className="hidden md:inline">
                 My Tasks
+              </span>
+            </NavLink>
+
+            <NavLink
+              to="/dashboard/kanban"
+              className={navLinkClass}
+            >
+              <span className="text-lg">☷</span>
+              <span className="hidden md:inline">
+                Kanban Board
               </span>
             </NavLink>
 

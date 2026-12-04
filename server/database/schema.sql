@@ -23,6 +23,8 @@ CREATE TABLE tasks (
 
     status VARCHAR(20) NOT NULL DEFAULT 'todo',
 
+    position INTEGER NOT NULL DEFAULT 0,
+
     priority VARCHAR(10) NOT NULL DEFAULT 'medium',
 
     due_date DATE,

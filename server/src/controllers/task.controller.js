@@ -3,8 +3,12 @@ import {
   getTasks as getTasksService,
   updateTask as updateTaskService,
   deleteTask as deleteTaskService,
-  getTaskStats as getTaskStatsService
+  getTaskStats as getTaskStatsService,
+  getBoardTasks as getBoardTasksService,
+  saveBoardOrder as saveBoardOrderService,
 } from "../services/task.service.js";
+
+import { saveBoardOrderSchema } from "../validators/taskBoard.schema.js";
 
 export async function createTaskController(req, res, next) {
   try {
@@ -123,6 +127,55 @@ export async function getTaskStatsController(req, res, next) {
       stats,
     });
 
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getBoardTasksController(req, res, next) {
+  try {
+    const tasks = await getBoardTasksService(req.user.id);
+
+    res.status(200).json({
+      success: true,
+      count: tasks.length,
+      tasks,
+    });
+
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function saveBoardOrderController(req, res, next) {
+  try {
+    const validation = saveBoardOrderSchema.safeParse(req.body);
+
+    if (!validation.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid board order.",
+        errors: validation.error.issues,
+      });
+    }
+
+    const saved = await saveBoardOrderService(
+      req.user.id,
+      validation.data.columns
+    );
+
+    if (!saved) {
+      return res.status(409).json({
+        success: false,
+        message:
+          "The board has changed. Refresh it and try again.",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Board order saved successfully.",
+    });
   } catch (error) {
     next(error);
   }

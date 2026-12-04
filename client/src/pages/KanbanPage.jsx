@@ -1,0 +1,304 @@
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { DragDropProvider } from "@dnd-kit/react";
+import { move } from "@dnd-kit/helpers";
+
+import {
+  getBoardTasks,
+  saveBoardOrder,
+} from "../api/kanban.api.js";
+
+import {
+  createTask,
+  updateTask,
+  deleteTask,
+} from "../api/tasks.api.js";
+
+import KanbanColumn from "../components/kanban/KanbanColumn.jsx";
+import KanbanTaskModal from "../components/kanban/KanbanTaskModal.jsx";
+
+const columns = [
+  { id: "todo", title: "To Do" },
+  { id: "in_progress", title: "In Progress" },
+  { id: "completed", title: "Completed" },
+];
+
+function createEmptyBoard() {
+  return {
+    todo: [],
+    in_progress: [],
+    completed: [],
+  };
+}
+
+function groupTasks(tasks) {
+  const board = createEmptyBoard();
+
+  tasks.forEach((task) => {
+    if (board[task.status]) {
+      board[task.status].push(task);
+    }
+  });
+
+  return board;
+}
+
+function KanbanPage() {
+  const [board, setBoard] = useState(createEmptyBoard);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [saveError, setSaveError] = useState("");
+
+  const boardRef = useRef(createEmptyBoard());
+  const boardSnapshot = useRef(createEmptyBoard());
+
+  const [modal, setModal] = useState({
+    isOpen: false,
+    task: null,
+    status: "todo",
+  });
+
+  const [savingTask, setSavingTask] = useState(false);
+  const [modalError, setModalError] = useState("");
+
+  // Load all tasks from the backend.
+  const loadBoard = useCallback(async () => {
+    try {
+      setError("");
+
+      const data = await getBoardTasks();
+      const groupedBoard = groupTasks(data.tasks ?? []);
+
+      boardRef.current = groupedBoard;
+      setBoard(groupedBoard);
+    } catch (error) {
+      setError(
+        error.response?.data?.message ||
+          "Failed to load the Kanban board."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadBoard();
+  }, [loadBoard]);
+
+  // Keep React state and the board ref synchronized.
+  function updateBoard(updater) {
+    const currentBoard = boardRef.current;
+
+    const nextBoard =
+      typeof updater === "function"
+        ? updater(currentBoard)
+        : updater;
+
+    boardRef.current = nextBoard;
+    setBoard(nextBoard);
+  }
+
+  // Drag-and-drop handlers.
+  function handleDragStart() {
+    setSaveError("");
+
+    boardSnapshot.current = {
+      todo: [...boardRef.current.todo],
+      in_progress: [...boardRef.current.in_progress],
+      completed: [...boardRef.current.completed],
+    };
+  }
+
+  function handleDragOver(event) {
+    const { source } = event.operation;
+
+    if (source?.type === "column") return;
+
+    updateBoard((currentBoard) => move(currentBoard, event));
+  }
+
+  async function handleDragEnd(event) {
+    if (event.canceled) {
+      updateBoard(boardSnapshot.current);
+      return;
+    }
+
+    const currentBoard = boardRef.current;
+
+    const columns = {
+      todo: currentBoard.todo.map((task) => String(task.id)),
+
+      in_progress: currentBoard.in_progress.map(
+        (task) => String(task.id)
+      ),
+
+      completed: currentBoard.completed.map(
+        (task) => String(task.id)
+      ),
+    };
+
+    try {
+      await saveBoardOrder(columns);
+    } catch (error) {
+      await loadBoard();
+
+      setSaveError(
+        error.response?.data?.message ||
+          "Could not save the new board arrangement."
+      );
+    }
+  }
+
+  // Open the modal to create a task in a particular column.
+  function handleAddTask(status) {
+    setModalError("");
+
+    setModal({
+      isOpen: true,
+      task: null,
+      status,
+    });
+  }
+
+  // Open the modal to edit an existing task.
+  function handleEditTask(task) {
+    setModalError("");
+
+    setModal({
+      isOpen: true,
+      task,
+      status: task.status,
+    });
+  }
+
+  // Close the task modal.
+  function handleCloseModal() {
+    if (savingTask) return;
+
+    setModal({
+      isOpen: false,
+      task: null,
+      status: "todo",
+    });
+
+    setModalError("");
+  }
+
+  // Create or update a task.
+  async function handleSaveTask(formData) {
+    try {
+      setSavingTask(true);
+      setModalError("");
+
+      if (modal.task) {
+        await updateTask(modal.task.id, formData);
+      } else {
+        await createTask({
+          ...formData,
+          status: modal.status,
+        });
+      }
+
+      setModal({
+        isOpen: false,
+        task: null,
+        status: "todo",
+      });
+
+      await loadBoard();
+    } catch (error) {
+      setModalError(
+        error.response?.data?.message ||
+          "Failed to save the task."
+      );
+    } finally {
+      setSavingTask(false);
+    }
+  }
+
+  // Delete an existing task.
+  async function handleDeleteTask(task) {
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${task.title}"?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setSaveError("");
+
+      await deleteTask(task.id);
+      await loadBoard();
+    } catch (error) {
+      setSaveError(
+        error.response?.data?.message ||
+          "Failed to delete the task."
+      );
+    }
+  }
+
+  if (loading) {
+    return <p className="p-6">Loading Kanban board...</p>;
+  }
+
+  if (error) {
+    return <p className="p-6 text-red-600">{error}</p>;
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div>
+        <h1 className="text-2xl font-bold text-slate-900">
+          Kanban Board
+        </h1>
+
+        <p className="mt-1 text-sm text-slate-500">
+          Organize your tasks by their current status.
+        </p>
+      </div>
+
+      {/* Save Error */}
+      {saveError && (
+        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          {saveError}
+        </p>
+      )}
+
+      {/* Kanban Board */}
+      <DragDropProvider
+        onDragStart={handleDragStart}
+        onDragOver={handleDragOver}
+        onDragEnd={handleDragEnd}
+      >
+        <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-3">
+          {columns.map((column, index) => (
+            <KanbanColumn
+              key={column.id}
+              column={column}
+              index={index}
+              tasks={board[column.id]}
+              onAddTask={handleAddTask}
+              onEdit={handleEditTask}
+              onDelete={handleDeleteTask}
+            />
+          ))}
+        </div>
+      </DragDropProvider>
+
+      {/* Create/Edit Task Modal */}
+      <KanbanTaskModal
+        isOpen={modal.isOpen}
+        task={modal.task}
+        initialStatus={modal.status}
+        onClose={handleCloseModal}
+        onSubmit={handleSaveTask}
+        saving={savingTask}
+        error={modalError}
+      />
+    </div>
+  );
+}
+
+export default KanbanPage;

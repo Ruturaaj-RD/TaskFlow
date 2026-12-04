@@ -11,6 +11,8 @@ import DashboardLayout from "./layouts/DashboardLayout";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import GuestRoute from "./components/GuestRoute.jsx";
 
+import KanbanPage from "./pages/KanbanPage.jsx";
+
 function App() {
   return (
     <Routes>
@@ -24,13 +26,12 @@ function App() {
 
       {/* Routes accessible only to authenticated users */}
       <Route element={<ProtectedRoute />}>
-        <Route
-          path="/dashboard"
-          element={<DashboardLayout />}
-        >
+        <Route path="/dashboard" element={<DashboardLayout />} >
           <Route index element={<DashboardPage />} />
 
           <Route path="tasks" element={<MyTasksPage />} />
+
+          <Route path="kanban" element={<KanbanPage />} />
 
           <Route path="settings" element={<SettingsPage />} />
         </Route>

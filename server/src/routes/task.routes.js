@@ -17,7 +17,9 @@ import {
   getTasksController,
   updateTaskController,
   deleteTaskController,
-  getTaskStatsController
+  getTaskStatsController,
+  getBoardTasksController,
+  saveBoardOrderController
 } from "../controllers/task.controller.js";
 
 const router = express.Router();
@@ -40,6 +42,18 @@ router.get(
   "/stats",
   authenticateUser,
   getTaskStatsController
+);
+
+router.get(
+  "/board",
+  authenticateUser,
+  getBoardTasksController
+);
+
+router.patch(
+  "/board/order",
+  authenticateUser,
+  saveBoardOrderController
 );
 
 router.patch(
