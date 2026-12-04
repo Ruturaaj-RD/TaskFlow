@@ -231,8 +231,8 @@ export async function getTasks(
 //   }
 // }
 
+
 export async function updateTask(userId, taskId, updates) {
-  // Tell our backend which database columns users are allowed to update through this operation.
   const allowedColumns = {
     title: "title",
     description: "description",
@@ -241,72 +241,112 @@ export async function updateTask(userId, taskId, updates) {
     due_date: "due_date",
   };
 
-  // Helps dynamically building update query for SQL - By converting column_name and field in array inside array type
-  // [propertyName, propertyValue]
   const entries = Object.entries(updates);
 
-  // This extracts only the values: ["completed", "high"]
-  // Because these values will be supplied to PostgreSQL as parameterized query values.
-  const values = entries.map(([, value]) => value);
+  const client = await pool.connect();
 
-  // Constructing SET clause here. Explanation at the end of the page.
-  const setClause = entries
-    .map(([key], index) => {
+  const statuses = ["todo", "in_progress", "completed"];
+
+  try {
+    await client.query("BEGIN");
+
+    // Lock all three status groups in a consistent order.
+    // This coordinates with task creation and board reordering.
+    for (const status of statuses) {
+      await client.query(
+        `SELECT pg_advisory_xact_lock(
+          hashtextextended($1::text || ':' || $2::text, 0)
+        )`,
+        [userId, status]
+      );
+    }
+
+    // Find the task and verify ownership.
+    const existingResult = await client.query(
+      `SELECT status
+       FROM tasks
+       WHERE id = $1
+       AND user_id = $2
+       FOR UPDATE`,
+      [taskId, userId]
+    );
+
+    if (existingResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+
+    const currentStatus = existingResult.rows[0].status;
+
+    const nextStatus = updates.status ?? currentStatus;
+
+    const statusChanged = nextStatus !== currentStatus;
+
+    // Build the dynamic SET clause.
+    const values = entries.map(([, value]) => value);
+
+    const setClauses = entries.map(([key], index) => {
       return `${allowedColumns[key]} = $${index + 1}`;
-    })
-    .join(", ");
-  // Understand above thing {
-  //     const setClause = entries
-  //     .map(([key], index) => {
-  //       return `${allowedColumns[key]} = $${index + 1}`;
-  //     })
-  //     .join(", ");
+    });
 
-  // For Our case : 
-  // [
-  //   ["status", "completed"],
-  //   ["priority", "high"]
-  // ]
+    // If status changed, assign the task to the bottom
+    // of its new column.
+    if (statusChanged) {
+      const positionResult = await client.query(
+        `SELECT COALESCE(MAX(position), 0) + 1 AS next_position
+         FROM tasks
+         WHERE user_id = $1
+         AND status = $2`,
+        [userId, nextStatus]
+      );
 
-  // The map() runs twice
+      const nextPosition = positionResult.rows[0].next_position;
 
-  // First iteration:
-  // - key = "status"
-  // - index = 0
-  // - $index + 1 = $1
-  // Result: status = $1
+      values.push(nextPosition);
 
-  // Second iteration:
-  // - key = "priority"
-  // - index = 1
-  // - $index + 1 = $2
-  // Result:
-  // priority = $2
+      setClauses.push(`position = $${values.length}`);
+    }
 
-  // Finally, .join(", ") combines them, So setClause contains string representing the SQL columns and $values ($1 OR $2) to update.
-  // "status = $1, priority = $2"
-  // )
-  // }
+    // Calculate parameter positions.
+    const taskIdPosition = values.length + 1;
+    const userIdPosition = values.length + 2;
 
-  // Since we have two update values: - values.length = 2 - taskIdPosition = $3 - userIdPosition = $4
+    values.push(taskId, userId);
 
-  const taskIdPosition = values.length + 1;
-  const userIdPosition = values.length + 2;
+    // Update the task.
+    const result = await client.query(
+      `UPDATE tasks
+       SET ${setClauses.join(", ")}
+       WHERE id = $${taskIdPosition}
+       AND user_id = $${userIdPosition}
+       RETURNING
+         id,
+         user_id,
+         title,
+         description,
+         status,
+         position,
+         priority,
+         due_date::text AS due_date,
+         created_at,
+         updated_at`,
+      values
+    );
 
-  values.push(taskId, userId);
-  // values already had updated values - now it got pushed with 2 more values.
+    await client.query("COMMIT");
 
-  const result = await pool.query(
-    `UPDATE tasks
-     SET ${setClause}
-     WHERE id = $${taskIdPosition}
-     AND user_id = $${userIdPosition}
-     RETURNING id, user_id, title, description, status, priority, due_date::text AS due_date, created_at, updated_at`,
-    values
-  );
+    return result.rows[0] ?? null;
 
-  return result.rows[0] ?? null;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+
+    throw error;
+
+  } finally {
+    client.release();
+  }
 }
+
 
 export async function deleteTask(userId, taskId) {
   const result = await pool.query(
