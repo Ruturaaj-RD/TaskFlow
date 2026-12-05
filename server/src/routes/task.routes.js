@@ -1,25 +1,26 @@
+
 import express from "express";
 
 import {
   createTaskSchema,
   updateTaskSchema,
-  taskQuerySchema,
 } from "../validators/task.validator.js";
 
 import {
   validateBody,
-  validateQuery,
 } from "../middleware/validate.middleware.js";
+
 import { authenticateUser } from "../middleware/auth.middleware.js";
+import { requireCsrfToken } from "../middleware/csrf.middleware.js";
 
 import {
   createTaskController,
-  getTasksController,
   updateTaskController,
   deleteTaskController,
   getTaskStatsController,
   getBoardTasksController,
-  saveBoardOrderController
+  saveBoardOrderController,
+  getRecentTasksController,
 } from "../controllers/task.controller.js";
 
 const router = express.Router();
@@ -27,15 +28,9 @@ const router = express.Router();
 router.post(
   "/",
   authenticateUser,
+  requireCsrfToken,
   validateBody(createTaskSchema),
   createTaskController
-);
-
-router.get(
-  "/",
-  authenticateUser,
-  validateQuery(taskQuerySchema),
-  getTasksController
 );
 
 router.get(
@@ -50,15 +45,23 @@ router.get(
   getBoardTasksController
 );
 
+router.get(
+  "/recent",
+  authenticateUser,
+  getRecentTasksController
+);
+
 router.patch(
   "/board/order",
   authenticateUser,
+    requireCsrfToken,
   saveBoardOrderController
 );
 
 router.patch(
   "/:id",
   authenticateUser,
+    requireCsrfToken,
   validateBody(updateTaskSchema),
   updateTaskController
 );
@@ -66,6 +69,7 @@ router.patch(
 router.delete(
   "/:id",
   authenticateUser,
+    requireCsrfToken,
   deleteTaskController
 );
 

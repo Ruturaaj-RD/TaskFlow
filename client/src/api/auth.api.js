@@ -29,3 +29,30 @@ export async function logoutUser() {
 
   return response.data;
 }
+
+export async function updateProfile(name) {
+  const response = await api.patch("/auth/profile", {
+    name,
+  });
+
+  return response.data;
+}
+
+export async function changePassword(currentPassword, newPassword) {
+  const response = await api.patch("/auth/change-password", {
+    currentPassword,
+    newPassword,
+  });
+
+  return response.data;
+}
+
+export async function deleteAccount(currentPassword) {
+  const response = await api.delete("/auth/account", {
+    data: {
+      currentPassword,
+    },
+  });
+
+  return response.data;
+}

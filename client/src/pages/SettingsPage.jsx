@@ -1,18 +1,21 @@
 
 import { useAuth } from "../context/AuthContext.jsx";
+import ProfileSettings from "../components/ProfileSettings.jsx";
+import PasswordSettings from "../components/PasswordSettings.jsx";
+import DeleteAccountSettings from "../components/DeleteAccountSettings.jsx";
 
 function SettingsPage() {
   const { user } = useAuth();
 
   const accountCreated = user?.created_at
     ? new Date(user.created_at).toLocaleDateString(
-        "en-IN",
-        {
-          day: "numeric",
-          month: "long",
-          year: "numeric",
-        }
-      )
+      "en-IN",
+      {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      }
+    )
     : "Unavailable";
 
   const initial = user?.name?.charAt(0).toUpperCase() || "U";
@@ -62,16 +65,22 @@ function SettingsPage() {
 
         <div className="mt-6 grid grid-cols-1 gap-5 border-t border-slate-100 pt-6 sm:grid-cols-2">
 
+          {/* Full Name */}
           <div>
             <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
               Full Name
             </p>
 
-            <p className="mt-2 font-medium text-slate-800">
-              {user?.name}
-            </p>
+            <div className="mt-2 flex items-center gap-3">
+              <p className="break-words font-medium text-slate-800">
+                {user?.name}
+              </p>
+
+              <ProfileSettings />
+            </div>
           </div>
 
+          {/* Email Address */}
           <div>
             <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
               Email Address
@@ -82,6 +91,7 @@ function SettingsPage() {
             </p>
           </div>
 
+          {/* Account Created */}
           <div>
             <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
               Account Created
@@ -89,16 +99,6 @@ function SettingsPage() {
 
             <p className="mt-2 font-medium text-slate-800">
               {accountCreated}
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
-              User ID
-            </p>
-
-            <p className="mt-2 font-medium text-slate-800">
-              {user?.id}
             </p>
           </div>
 
@@ -137,7 +137,12 @@ function SettingsPage() {
 
         </div>
 
+        <PasswordSettings />
+
       </section>
+
+      {/* Danger Zone */}
+      <DeleteAccountSettings />
 
     </div>
   );

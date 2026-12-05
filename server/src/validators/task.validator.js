@@ -1,3 +1,4 @@
+
 import { z } from "zod";
 
 export const createTaskSchema = z.object({
@@ -48,44 +49,3 @@ export const updateTaskSchema = createTaskSchema
       message: "At least one field must be provided",
     }
   );
-
-export const taskQuerySchema = z.object({
-  search: z.string()
-    .trim()
-    .max(100, "Search cannot exceed 100 characters")
-    .optional(),
-
-  priority: z.enum([
-    "low",
-    "medium",
-    "high",
-  ]).optional(),
-
-  status: z.enum([
-    "todo",
-    "in_progress",
-    "completed",
-  ]).optional(),
-
-  sortBy: z.enum([
-    "due_date",
-    "priority",
-    "created_at",
-  ]).optional(),
-
-  sortOrder: z.enum([
-    "ASC",
-    "DESC",
-  ]).optional(),
-
-  page: z.coerce.number()
-    .int()
-    .positive()
-    .optional(),
-
-  limit: z.coerce.number()
-    .int()
-    .positive()
-    .max(100)
-    .optional(),
-});

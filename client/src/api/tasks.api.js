@@ -1,10 +1,8 @@
 import api from "./axios.js";
 
-// Retrieve tasks with optional filters, sorting and pagination
-export async function getTasks(params = {}) {
-  const response = await api.get("/tasks", {
-    params,
-  });
+// Retrieve the five most recently created tasks
+export async function getRecentTasks() {
+  const response = await api.get("/tasks/recent");
 
   return response.data;
 }

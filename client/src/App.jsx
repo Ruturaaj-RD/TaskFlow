@@ -1,9 +1,9 @@
 import { Routes, Route } from "react-router";
+import { Navigate } from "react-router-dom";
 
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import DashboardPage from "./pages/DashboardPage";
-import MyTasksPage from "./pages/MyTasksPage";
 import SettingsPage from "./pages/SettingsPage";
 
 import DashboardLayout from "./layouts/DashboardLayout";
@@ -22,14 +22,15 @@ function App() {
         <Route path="/login" element={<LoginPage />} />
 
         <Route path="/register" element={<RegisterPage />} />
+
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+
       </Route>
 
       {/* Routes accessible only to authenticated users */}
       <Route element={<ProtectedRoute />}>
         <Route path="/dashboard" element={<DashboardLayout />} >
           <Route index element={<DashboardPage />} />
-
-          <Route path="tasks" element={<MyTasksPage />} />
 
           <Route path="kanban" element={<KanbanPage />} />
 

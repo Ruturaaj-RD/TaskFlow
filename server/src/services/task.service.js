@@ -76,162 +76,6 @@ export async function createTask(userId, taskData) {
   }
 }
 
-export async function getTasks(
-  userId,
-  search,
-  priority,
-  status,
-  sortBy = "due_date",
-  sortOrder = "DESC",
-  page = 1,
-  limit = 10
-) {
-  // Calculate pagination values
-  const safePage = Number.isInteger(page) && page > 0 ? page : 1;
-  const safeLimit = Number.isInteger(limit) && limit > 0
-    ? Math.min(limit, 100)
-    : 10;
-
-  const offset = (safePage - 1) * safeLimit;
-
-  // Build filtering conditions
-  const values = [userId];
-
-  let filterQuery = `
-    FROM tasks
-    WHERE user_id = $1
-  `;
-
-  if (search) {
-    values.push(`%${search}%`);
-    filterQuery += ` AND title ILIKE $${values.length}`;
-  }
-
-  if (priority) {
-    values.push(priority);
-    filterQuery += ` AND priority = $${values.length}`;
-  }
-
-  if (status) {
-    values.push(status);
-    filterQuery += ` AND status = $${values.length}`;
-  }
-
-  // Count all matching tasks before pagination
-  const countResult = await pool.query(
-    `SELECT COUNT(*) AS total ${filterQuery}`,
-    values
-  );
-
-  const totalTasks = Number(countResult.rows[0].total);
-
-  // Define allowed sorting options
-  const allowedSortColumns = {
-    due_date: "due_date",
-    priority: `
-      CASE priority
-        WHEN 'high' THEN 3
-        WHEN 'medium' THEN 2
-        WHEN 'low' THEN 1
-      END
-    `,
-    created_at: "created_at",
-  };
-
-  const sortColumn =
-    allowedSortColumns[sortBy] || allowedSortColumns.due_date;
-
-  const direction = sortOrder === "ASC" ? "ASC" : "DESC";
-
-  // Build pagination query
-  const limitPosition = values.length + 1;
-  const offsetPosition = values.length + 2;
-
-  const query = `
-    SELECT
-      id,
-      user_id,
-      title,
-      description,
-      status,
-      priority,
-      due_date::text AS due_date,
-      created_at,
-      updated_at
-    ${filterQuery}
-    ORDER BY ${sortColumn} ${direction} NULLS LAST,
-             created_at DESC,
-             id DESC
-    LIMIT $${limitPosition}
-    OFFSET $${offsetPosition}
-  `;
-
-  const result = await pool.query(
-    query,
-    [...values, safeLimit, offset]
-  );
-
-  return {
-    tasks: result.rows,
-    pagination: {
-      page: safePage,
-      limit: safeLimit,
-      totalTasks,
-      totalPages: Math.ceil(totalTasks / safeLimit),
-    },
-  };
-}
-
-// understand getTasks {
-//   Lets somebody sends-- > GET / api / tasks ? search = React & priority=high & status=todo & sortBy=priority & sortOrder=DESC & page=2 & limit=10
-
-//   Our function will construct something equivalent to:
-
-//   Filtering query:
-// FROM tasks
-// WHERE user_id = $1
-// AND title ILIKE $2
-// AND priority = $3
-// AND status = $4
-
-// Final data retrieval query:
-//   SELECT
-//   id, user_id, title, description, status,
-//     priority, due_date::text AS due_date,
-//       created_at, updated_at
-// FROM tasks
-// WHERE user_id = $1
-// AND title ILIKE $2
-// AND priority = $3
-// AND status = $4
-// ORDER BY
-//   CASE priority
-//     WHEN 'high' THEN 3
-//     WHEN 'medium' THEN 2
-//     WHEN 'low' THEN 1
-//   END DESC,
-//     created_at DESC,
-//       id DESC
-// LIMIT $5
-// OFFSET $6;
-
-
-//   Values:
-//   [1, "%React%", "high", "todo", 10, 10]
-
-
-// And the function returns: {
-//     "tasks": [],
-//     "pagination": {
-//       "page": 2,
-//       "limit": 10,
-//       "totalTasks": 47,
-//       "totalPages": 5
-//     }
-//   }
-// }
-
-
 export async function updateTask(userId, taskId, updates) {
   const allowedColumns = {
     title: "title",
@@ -347,7 +191,6 @@ export async function updateTask(userId, taskId, updates) {
   }
 }
 
-
 export async function deleteTask(userId, taskId) {
   const result = await pool.query(
     `DELETE FROM tasks
@@ -362,23 +205,44 @@ export async function deleteTask(userId, taskId) {
 
 export async function getTaskStats(userId) {
   const result = await pool.query(
-    `SELECT
-      COUNT(*)::int AS total_tasks,
+    `WITH date_context AS (
+       SELECT
+         (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Kolkata')::date AS today
+     )
+     SELECT
+       COUNT(*)::int AS total_tasks,
 
-      COUNT(*) FILTER (
-        WHERE status = 'todo'
-      )::int AS todo_tasks,
+       COUNT(*) FILTER (
+         WHERE status = 'todo'
+       )::int AS todo_tasks,
 
-      COUNT(*) FILTER (
-        WHERE status = 'in_progress'
-      )::int AS in_progress_tasks,
+       COUNT(*) FILTER (
+         WHERE status = 'in_progress'
+       )::int AS in_progress_tasks,
 
-      COUNT(*) FILTER (
-        WHERE status = 'completed'
-      )::int AS completed_tasks
+       COUNT(*) FILTER (
+         WHERE status = 'completed'
+       )::int AS completed_tasks,
 
-    FROM tasks
-    WHERE user_id = $1`,
+       COUNT(*) FILTER (
+         WHERE status <> 'completed'
+           AND due_date < date_context.today
+       )::int AS overdue_tasks,
+
+       COUNT(*) FILTER (
+         WHERE status <> 'completed'
+           AND due_date = date_context.today
+       )::int AS due_today_tasks,
+
+       COUNT(*) FILTER (
+         WHERE status <> 'completed'
+           AND due_date > date_context.today
+           AND due_date <= date_context.today + 7
+       )::int AS upcoming_tasks
+
+     FROM tasks
+     CROSS JOIN date_context
+     WHERE user_id = $1`,
     [userId]
   );
 
@@ -409,6 +273,28 @@ export async function getBoardTasks(userId) {
       END,
       position ASC,
       id ASC`,
+    [userId]
+  );
+
+  return result.rows;
+}
+
+export async function getRecentTasks(userId) {
+  const result = await pool.query(
+    `SELECT
+       id,
+       user_id,
+       title,
+       description,
+       status,
+       priority,
+       due_date::text AS due_date,
+       created_at,
+       updated_at
+     FROM tasks
+     WHERE user_id = $1
+     ORDER BY created_at DESC, id DESC
+     LIMIT 5`,
     [userId]
   );
 
@@ -498,4 +384,5 @@ export async function saveBoardOrder(userId, columns) {
     client.release();
   }
 }
+
 

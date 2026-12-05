@@ -1,11 +1,11 @@
 import {
   createTask as createTaskService,
-  getTasks as getTasksService,
   updateTask as updateTaskService,
   deleteTask as deleteTaskService,
   getTaskStats as getTaskStatsService,
   getBoardTasks as getBoardTasksService,
   saveBoardOrder as saveBoardOrderService,
+  getRecentTasks as getRecentTasksService,
 } from "../services/task.service.js";
 
 import { saveBoardOrderSchema } from "../validators/taskBoard.schema.js";
@@ -21,41 +21,6 @@ export async function createTaskController(req, res, next) {
       success: true,
       message: "Task created successfully",
       task,
-    });
-
-  } catch (error) {
-    next(error);
-  }
-}
-
-export async function getTasksController(req, res, next) {
-  try {
-    const {
-      search,
-      priority,
-      status,
-      sortBy,
-      sortOrder,
-      page,
-      limit,
-    } = req.validatedQuery;
-
-    const result = await getTasksService(
-      req.user.id,
-      search,
-      priority,
-      status,
-      sortBy,
-      sortOrder,
-      page,
-      limit
-    );
-
-    res.status(200).json({
-      success: true,
-      count: result.tasks.length,
-      tasks: result.tasks,
-      pagination: result.pagination,
     });
 
   } catch (error) {
@@ -175,6 +140,20 @@ export async function saveBoardOrderController(req, res, next) {
     return res.status(200).json({
       success: true,
       message: "Board order saved successfully.",
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getRecentTasksController(req, res, next) {
+  try {
+    const tasks = await getRecentTasksService(req.user.id);
+
+    return res.status(200).json({
+      success: true,
+      count: tasks.length,
+      tasks,
     });
   } catch (error) {
     next(error);

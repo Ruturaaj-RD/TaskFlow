@@ -62,6 +62,12 @@ function KanbanPage() {
   const [savingTask, setSavingTask] = useState(false);
   const [modalError, setModalError] = useState("");
 
+  // Calculate the total number of tasks.
+  const totalTasks =
+    board.todo.length +
+    board.in_progress.length +
+    board.completed.length;
+
   // Load all tasks from the backend.
   const loadBoard = useCallback(async () => {
     try {
@@ -239,29 +245,77 @@ function KanbanPage() {
   }
 
   if (loading) {
-    return <p className="p-6">Loading Kanban board...</p>;
+    return (
+      <p className="p-6 text-sm text-slate-500">
+        Loading Kanban board...
+      </p>
+    );
   }
 
   if (error) {
-    return <p className="p-6 text-red-600">{error}</p>;
+    return (
+      <p className="p-6 text-sm text-red-600">
+        {error}
+      </p>
+    );
   }
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">
-          Kanban Board
-        </h1>
+    <div className="mx-auto w-full max-w-[1600px] space-y-7">
 
-        <p className="mt-1 text-sm text-slate-500">
-          Organize your tasks by their current status.
-        </p>
+      {/* Page Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+
+        <div className="space-y-2">
+
+          <div className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-indigo-500" />
+
+            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-600">
+              Workspace
+            </span>
+          </div>
+
+          <h1 className="text-3xl font-semibold tracking-tight text-slate-900 sm:text-[32px]">
+            Kanban Board
+          </h1>
+
+          <p className="text-sm text-slate-500">
+            Plan, organize and track your work in one place.
+          </p>
+
+        </div>
+
+        {/* Board Information */}
+        <div className="flex items-center gap-3">
+
+          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 shadow-sm">
+
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50">
+              <span className="text-lg font-bold text-indigo-600">
+                #
+              </span>
+            </div>
+
+            <div>
+              <p className="text-lg font-bold leading-5 text-slate-900 tabular-nums">
+                {totalTasks}
+              </p>
+
+              <p className="mt-1 text-xs text-slate-500">
+                Total tasks
+              </p>
+            </div>
+
+          </div>
+
+        </div>
+
       </div>
 
       {/* Save Error */}
       {saveError && (
-        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+        <p className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {saveError}
         </p>
       )}
@@ -272,19 +326,29 @@ function KanbanPage() {
         onDragOver={handleDragOver}
         onDragEnd={handleDragEnd}
       >
-        <div className="grid grid-cols-1 items-start gap-5 md:grid-cols-3">
-          {columns.map((column, index) => (
-            <KanbanColumn
-              key={column.id}
-              column={column}
-              index={index}
-              tasks={board[column.id]}
-              onAddTask={handleAddTask}
-              onEdit={handleEditTask}
-              onDelete={handleDeleteTask}
-            />
-          ))}
+
+        {/* Horizontal Scroll Container */}
+        <div className="w-full min-w-0 overflow-x-auto pb-4">
+
+          {/* Three Columns */}
+          <div className="grid min-w-[980px] grid-cols-3 items-start gap-4 xl:gap-5">
+
+            {columns.map((column, index) => (
+              <KanbanColumn
+                key={column.id}
+                column={column}
+                index={index}
+                tasks={board[column.id]}
+                onAddTask={handleAddTask}
+                onEdit={handleEditTask}
+                onDelete={handleDeleteTask}
+              />
+            ))}
+
+          </div>
+
         </div>
+
       </DragDropProvider>
 
       {/* Create/Edit Task Modal */}
@@ -297,6 +361,7 @@ function KanbanPage() {
         saving={savingTask}
         error={modalError}
       />
+
     </div>
   );
 }

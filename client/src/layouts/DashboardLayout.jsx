@@ -80,16 +80,6 @@ function DashboardLayout() {
             </NavLink>
 
             <NavLink
-              to="/dashboard/tasks"
-              className={navLinkClass}
-            >
-              <span className="text-lg">☷</span>
-              <span className="hidden md:inline">
-                My Tasks
-              </span>
-            </NavLink>
-
-            <NavLink
               to="/dashboard/kanban"
               className={navLinkClass}
             >
