@@ -13,7 +13,7 @@ async function startServer() {
     console.log("Database connection successful!");
 
     // Start Express server
-    app.listen(PORT, () => {
+    app.listen(PORT, "0.0.0.0", () => {
       console.log(`TaskFlow server is running on port ${PORT}`);
     });
 
