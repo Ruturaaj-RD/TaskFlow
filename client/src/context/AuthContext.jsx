@@ -1,10 +1,11 @@
-
 import {
   createContext,
   useContext,
   useEffect,
   useState,
 } from "react";
+
+import { useLocation } from "react-router";
 
 import {
   getCurrentUser,
@@ -24,14 +25,25 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState(null);
 
+  const location = useLocation();
+  const isDemoRoute = location.pathname.startsWith("/demo");
+
   // Restore the session when the application loads.
+  // Restore the session only outside Demo Mode.
   useEffect(() => {
+    // Demo Mode does not require authentication.
+    if (isDemoRoute) {
+      setLoading(false);
+      return;
+    }
+
     async function restoreSession() {
       try {
         const data = await getCurrentUser();
 
         setUser(data.user);
         setCsrfToken(data.csrfToken);
+
       } catch (error) {
         if (error.response?.status === 401) {
           setUser(null);
@@ -40,13 +52,14 @@ export function AuthProvider({ children }) {
           console.error("Session restoration failed:", error);
           setAuthError("Unable to restore your session.");
         }
+
       } finally {
         setLoading(false);
       }
     }
 
     restoreSession();
-  }, []);
+  }, [isDemoRoute]);
 
   // Handle automatic session expiration.
   useEffect(() => {

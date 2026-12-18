@@ -138,6 +138,16 @@ function LoginPage() {
 
           </form>
 
+          {/* Explore Demo */}
+          <div className="mt-5">
+            <Link
+              to="/demo/overview"
+              className="flex w-full items-center justify-center rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-700 transition hover:border-indigo-300 hover:bg-indigo-100 focus:outline-none focus:ring-4 focus:ring-indigo-100"
+            >
+              Explore Demo
+            </Link>
+          </div>
+
           {/* Registration Link */}
           <p className="mt-7 text-center text-sm text-slate-500">
             Don't have an account?{" "}
