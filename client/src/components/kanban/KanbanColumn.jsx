@@ -53,14 +53,9 @@ const columnStyles = {
   },
 };
 
-function KanbanColumn({
-  column,
-  index,
-  tasks,
-  onAddTask,
-  onEdit,
-  onDelete,
-}) {
+function KanbanColumn({ column, index, tasks, onAddTask, onEdit, onDelete, }) {
+
+  // This registers the column with DnD Kit.
   const { ref, isDropTarget } = useSortable({
     id: column.id,
     index,
@@ -75,16 +70,9 @@ function KanbanColumn({
   return (
     <section
       ref={ref}
-      className={`
-        min-h-[340px] rounded-2xl border p-4
-        transition-all duration-200
-        ${
-          isDropTarget
-            ? `${styles.dropTarget} ring-2`
-            : styles.container
-        }
-      `}
-    >
+      className={`min-h-[340px] rounded-2xl border p-4 transition-all duration-200 ${isDropTarget ? `${styles.dropTarget} ring-2`
+          : styles.container}`}>
+            
       {/* Column Header */}
       <div className="mb-4 border-b border-slate-200/70 pb-4">
         <div className="flex items-center justify-between gap-2">
@@ -120,7 +108,7 @@ function KanbanColumn({
           {column.id === "todo" && (
             <button
               type="button"
-              onClick={() => onAddTask("todo")}
+              onClick={() => onAddTask()}
               className={`
                 inline-flex shrink-0 items-center gap-1.5
                 rounded-lg border bg-white/80
@@ -179,6 +167,7 @@ function KanbanColumn({
 
           </div>
 
+          // Columns have some tasks to display
         ) : (
 
           tasks.map((task, taskIndex) => (
@@ -200,3 +189,11 @@ function KanbanColumn({
 }
 
 export default KanbanColumn;
+
+// Responsibilities for KanbanColumn.jsx
+// Register itself as a drop target with DnD Kit.
+// Apply the appropriate column styling.
+// Display its heading, count and description.
+// Show the Add Task button only in To Do.
+// Display an empty state when there are no tasks.
+// Render one KanbanTaskCard for every task.

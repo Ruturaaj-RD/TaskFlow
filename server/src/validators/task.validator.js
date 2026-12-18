@@ -8,12 +8,6 @@ export const createTaskSchema = z.object({
     .min(1, "Task title is required")
     .max(150, "Task title cannot exceed 150 characters"),
 
-  status: z.enum([
-    "todo",
-    "in_progress",
-    "completed"
-  ]).optional(),
-
   priority: z.enum([
     "low",
     "medium",
@@ -39,7 +33,7 @@ export const createTaskSchema = z.object({
     .nullable()
     .optional(),
 
-});
+}).strict();
 
 export const updateTaskSchema = createTaskSchema
   .partial()
@@ -48,4 +42,4 @@ export const updateTaskSchema = createTaskSchema
     {
       message: "At least one field must be provided",
     }
-  );
+).strict();

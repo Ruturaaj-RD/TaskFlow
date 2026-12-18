@@ -16,6 +16,7 @@ export function setCsrfToken(token) {
   csrfToken = token;
 }
 
+// This function identifies certain authentication endpoints that should be excluded from the CSRF header attachment.
 function isAuthEndpoint(url = "") {
   const path = url.split("?")[0];
 
@@ -49,6 +50,7 @@ api.interceptors.response.use(
       return Promise.reject(error);
     }
 
+    // Authentication endpoints such as login, register, refresh and logout are excluded from automatic refresh retries.
     if (isAuthEndpoint(originalRequest.url)) {
       return Promise.reject(error);
     }

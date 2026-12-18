@@ -32,6 +32,7 @@ function createEmptyBoard() {
   };
 }
 
+// groupTasks converts one flat array of tasks into a board containing three columns.
 function groupTasks(tasks) {
   const board = createEmptyBoard();
 
@@ -45,21 +46,42 @@ function groupTasks(tasks) {
 }
 
 function KanbanPage() {
+  // This stores the actual board data.
   const [board, setBoard] = useState(createEmptyBoard);
   const [loading, setLoading] = useState(true);
+
+  // Failed to load the board
   const [error, setError] = useState("");
+
+  // Failed to save a board change or delete a task
   const [saveError, setSaveError] = useState("");
 
+  // This stores a reference to the latest board. Because React state updates don't happen synchronously. 
+  // During rapid drag-and-drop events, we want our event handlers to access the latest board immediately. 
+  // boardRef gives our event handlers access to the latest board without waiting for a React re-render.
   const boardRef = useRef(createEmptyBoard());
+
+  // This stores a copy of the board before dragging begins. Imagine you drag a task and then cancel the operation. 
+  // We need to restore the board to its previous arrangement. That's what the snapshot is used for.
   const boardSnapshot = useRef(createEmptyBoard());
 
+  // controls the Create/Edit Task modal.
   const [modal, setModal] = useState({
     isOpen: false,
     task: null,
     status: "todo",
+    // isOpen -->	Should the modal be visible?
+    // task -->	Which task is being edited?
+    // status -->	Which column should the new task belong to?
+
+    // task: null means we're creating a new task.
+    // task: existingTask means we're editing an existing task.
   });
 
+  // savingTask tells the modal whether a save request is underway.
   const [savingTask, setSavingTask] = useState(false);
+
+  // modalError stores any error that should appear inside the modal.
   const [modalError, setModalError] = useState("");
 
   // Calculate the total number of tasks.
@@ -81,7 +103,7 @@ function KanbanPage() {
     } catch (error) {
       setError(
         error.response?.data?.message ||
-          "Failed to load the Kanban board."
+        "Failed to load the Kanban board."
       );
     } finally {
       setLoading(false);
@@ -92,7 +114,7 @@ function KanbanPage() {
     loadBoard();
   }, [loadBoard]);
 
-  // Keep React state and the board ref synchronized.
+  // Keep React state and the board ref synchronized. updateBoard() updates both the ref and React state.
   function updateBoard(updater) {
     const currentBoard = boardRef.current;
 
@@ -105,10 +127,13 @@ function KanbanPage() {
     setBoard(nextBoard);
   }
 
-  // Drag-and-drop handlers.
+  // Drag-and-drop handlers. 
+
+  // Before dragging begins
   function handleDragStart() {
     setSaveError("");
 
+    // We create a snapshot of the board before dragging begins. This is our backup if dragging is cancelled.
     boardSnapshot.current = {
       todo: [...boardRef.current.todo],
       in_progress: [...boardRef.current.in_progress],
@@ -116,22 +141,29 @@ function KanbanPage() {
     };
   }
 
+  // While dragging
   function handleDragOver(event) {
     const { source } = event.operation;
 
     if (source?.type === "column") return;
 
+    // move() calculates the new arrangement, and updateBoard() updates both boardRef and React state.
     updateBoard((currentBoard) => move(currentBoard, event));
   }
 
+  // When dragging finishes
   async function handleDragEnd(event) {
+
+    // Possibility A: Dragging was cancelled - We restore the original board snapshot.
     if (event.canceled) {
       updateBoard(boardSnapshot.current);
       return;
     }
 
+    // Possibility B: Dragging was successful - First, we obtain the latest board
     const currentBoard = boardRef.current;
 
+    // we prepare the task IDs for each column:
     const columns = {
       todo: currentBoard.todo.map((task) => String(task.id)),
 
@@ -143,27 +175,33 @@ function KanbanPage() {
         (task) => String(task.id)
       ),
     };
+    // Why are we doing above this? 
+    // Because the backend doesn't need the complete task objects to save board ordering. 
+    // It needs to know which task IDs belong to each column and their order.
 
     try {
+      // Finally, save the board - Sends the final column arrangement to the backend through Kanban API
       await saveBoardOrder(columns);
     } catch (error) {
       await loadBoard();
 
       setSaveError(
         error.response?.data?.message ||
-          "Could not save the new board arrangement."
+        "Could not save the new board arrangement."
       );
     }
   }
 
-  // Open the modal to create a task in a particular column.
-  function handleAddTask(status) {
+  // handleDragOver() updates the frontend board during dragging. handleDragEnd() persists the final arrangement after dragging finishes.
+
+  // Open the modal to create a task in a to do column.
+  function handleAddTask() {
     setModalError("");
 
     setModal({
       isOpen: true,
       task: null,
-      status,
+      status: "todo",
     });
   }
 
@@ -200,10 +238,7 @@ function KanbanPage() {
       if (modal.task) {
         await updateTask(modal.task.id, formData);
       } else {
-        await createTask({
-          ...formData,
-          status: modal.status,
-        });
+        await createTask(formData);
       }
 
       setModal({
@@ -216,7 +251,7 @@ function KanbanPage() {
     } catch (error) {
       setModalError(
         error.response?.data?.message ||
-          "Failed to save the task."
+        "Failed to save the task."
       );
     } finally {
       setSavingTask(false);
@@ -239,7 +274,7 @@ function KanbanPage() {
     } catch (error) {
       setSaveError(
         error.response?.data?.message ||
-          "Failed to delete the task."
+        "Failed to delete the task."
       );
     }
   }

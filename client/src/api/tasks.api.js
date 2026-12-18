@@ -1,12 +1,5 @@
 import api from "./axios.js";
 
-// Retrieve the five most recently created tasks
-export async function getRecentTasks() {
-  const response = await api.get("/tasks/recent");
-
-  return response.data;
-}
-
 // Create a new task
 export async function createTask(taskData) {
   const response = await api.post("/tasks", taskData);

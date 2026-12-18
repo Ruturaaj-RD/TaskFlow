@@ -8,6 +8,8 @@ const priorityStyles = {
   high: "bg-rose-50 text-rose-700",
 };
 
+// formatDueDate() job is to convert a database date like: 2026-12-10 Into a user-friendly date: 10 Dec 2026. 
+// It also handles missing or invalid dates.
 function formatDueDate(dueDate) {
   if (!dueDate) return "No due date";
 
@@ -29,6 +31,7 @@ function KanbanTaskCard({
   onEdit,
   onDelete,
 }) {
+  
   const { ref, handleRef, isDragging } = useSortable({
     id: String(task.id),
     index,
@@ -38,6 +41,7 @@ function KanbanTaskCard({
     data: { group: column },
   });
 
+  // This state controls whether the menu is visible.
   const [showActions, setShowActions] = useState(false);
 
   const actionsRef = useRef(null);

@@ -6,6 +6,8 @@ import {
   updateTaskSchema,
 } from "../validators/task.validator.js";
 
+import { saveBoardOrderSchema } from "../validators/taskBoard.schema.js";
+
 import {
   validateBody,
 } from "../middleware/validate.middleware.js";
@@ -45,23 +47,18 @@ router.get(
   getBoardTasksController
 );
 
-router.get(
-  "/recent",
-  authenticateUser,
-  getRecentTasksController
-);
-
 router.patch(
   "/board/order",
   authenticateUser,
-    requireCsrfToken,
+  requireCsrfToken,
+  validateBody(saveBoardOrderSchema),
   saveBoardOrderController
 );
 
 router.patch(
   "/:id",
   authenticateUser,
-    requireCsrfToken,
+  requireCsrfToken,
   validateBody(updateTaskSchema),
   updateTaskController
 );
@@ -69,7 +66,7 @@ router.patch(
 router.delete(
   "/:id",
   authenticateUser,
-    requireCsrfToken,
+  requireCsrfToken,
   deleteTaskController
 );
 

@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link } from "react-router";
 
@@ -79,6 +78,7 @@ function RegisterPage() {
             </p>
           </div>
 
+          {/* Form Starts */}
           <form onSubmit={handleSubmit} className="space-y-5">
 
             {/* Name */}

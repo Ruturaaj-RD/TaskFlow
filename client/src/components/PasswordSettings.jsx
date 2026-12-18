@@ -9,8 +9,12 @@ export default function PasswordSettings() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+
+  // tracks whether request is running
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+
+  // stores a success message
   const [message, setMessage] = useState("");
 
   function resetForm() {

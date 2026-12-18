@@ -1,14 +1,21 @@
 import pool from "../config/db.js";
 
 export async function createTask(userId, taskData) {
+
+  // Extracting task information using JavaScript object destructuring.
+  // default values if value did not came - null, medium, null
   const {
     title,
     description = null,
-    status = "todo",
     priority = "medium",
     due_date = null,
   } = taskData;
 
+  const status = "todo";
+
+  // dedicated database connection
+  // Because this function performs several database queries that must belong to the same transaction. 
+  // We need to reserve one connection and use that same connection throughout the operation.
   const client = await pool.connect();
 
   try {
@@ -23,7 +30,7 @@ export async function createTask(userId, taskData) {
       [userId, status]
     );
 
-    // Calculate the next position in this status column
+    // Calculate the next position in this status column / If column is null - COALESCE gets 0 
     const positionResult = await client.query(
       `SELECT COALESCE(MAX(position), 0) + 1 AS next_position
        FROM tasks
@@ -80,115 +87,43 @@ export async function updateTask(userId, taskId, updates) {
   const allowedColumns = {
     title: "title",
     description: "description",
-    status: "status",
     priority: "priority",
     due_date: "due_date",
   };
 
   const entries = Object.entries(updates);
 
-  const client = await pool.connect();
+  const values = entries.map(([, value]) => value);
 
-  const statuses = ["todo", "in_progress", "completed"];
+  const setClauses = entries.map(([key], index) => {
+    return `${allowedColumns[key]} = $${index + 1}`;
+  });
 
-  try {
-    await client.query("BEGIN");
+  const taskIdPosition = values.length + 1;
+  const userIdPosition = values.length + 2;
 
-    // Lock all three status groups in a consistent order.
-    // This coordinates with task creation and board reordering.
-    for (const status of statuses) {
-      await client.query(
-        `SELECT pg_advisory_xact_lock(
-          hashtextextended($1::text || ':' || $2::text, 0)
-        )`,
-        [userId, status]
-      );
-    }
+  values.push(taskId, userId);
 
-    // Find the task and verify ownership.
-    const existingResult = await client.query(
-      `SELECT status
-       FROM tasks
-       WHERE id = $1
-       AND user_id = $2
-       FOR UPDATE`,
-      [taskId, userId]
-    );
+  const result = await pool.query(
+    `UPDATE tasks
+     SET ${setClauses.join(", ")}
+     WHERE id = $${taskIdPosition}
+     AND user_id = $${userIdPosition}
+     RETURNING
+       id,
+       user_id,
+       title,
+       description,
+       status,
+       position,
+       priority,
+       due_date::text AS due_date,
+       created_at,
+       updated_at`,
+    values
+  );
 
-    if (existingResult.rows.length === 0) {
-      await client.query("ROLLBACK");
-      return null;
-    }
-
-    const currentStatus = existingResult.rows[0].status;
-
-    const nextStatus = updates.status ?? currentStatus;
-
-    const statusChanged = nextStatus !== currentStatus;
-
-    // Build the dynamic SET clause.
-    const values = entries.map(([, value]) => value);
-
-    const setClauses = entries.map(([key], index) => {
-      return `${allowedColumns[key]} = $${index + 1}`;
-    });
-
-    // If status changed, assign the task to the bottom
-    // of its new column.
-    if (statusChanged) {
-      const positionResult = await client.query(
-        `SELECT COALESCE(MAX(position), 0) + 1 AS next_position
-         FROM tasks
-         WHERE user_id = $1
-         AND status = $2`,
-        [userId, nextStatus]
-      );
-
-      const nextPosition = positionResult.rows[0].next_position;
-
-      values.push(nextPosition);
-
-      setClauses.push(`position = $${values.length}`);
-    }
-
-    // Calculate parameter positions.
-    const taskIdPosition = values.length + 1;
-    const userIdPosition = values.length + 2;
-
-    values.push(taskId, userId);
-
-    // Update the task.
-    const result = await client.query(
-      `UPDATE tasks
-       SET ${setClauses.join(", ")}
-       WHERE id = $${taskIdPosition}
-       AND user_id = $${userIdPosition}
-       RETURNING
-         id,
-         user_id,
-         title,
-         description,
-         status,
-         position,
-         priority,
-         due_date::text AS due_date,
-         created_at,
-         updated_at`,
-      values
-    );
-
-    await client.query("COMMIT");
-
-    return result.rows[0] ?? null;
-
-  } catch (error) {
-    await client.query("ROLLBACK").catch(() => {});
-
-    throw error;
-
-  } finally {
-    client.release();
-  }
+  return result.rows[0] ?? null;
 }
 
 export async function deleteTask(userId, taskId) {
@@ -279,29 +214,9 @@ export async function getBoardTasks(userId) {
   return result.rows;
 }
 
-export async function getRecentTasks(userId) {
-  const result = await pool.query(
-    `SELECT
-       id,
-       user_id,
-       title,
-       description,
-       status,
-       priority,
-       due_date::text AS due_date,
-       created_at,
-       updated_at
-     FROM tasks
-     WHERE user_id = $1
-     ORDER BY created_at DESC, id DESC
-     LIMIT 5`,
-    [userId]
-  );
-
-  return result.rows;
-}
-
 export async function saveBoardOrder(userId, columns) {
+  // columns --> Three arrays containing task IDs in their new order
+
   const client = await pool.connect();
 
   const statuses = ["todo", "in_progress", "completed"];
@@ -319,6 +234,13 @@ export async function saveBoardOrder(userId, columns) {
         [userId, status]
       );
     }
+    // For user 7, the three logical lock keys are based on: 7:todo, 7:in_progress, 7:completed
+    // This means two different users can reorder their own boards independently.
+
+    // Why use pg_advisory_xact_lock()? 
+    // Because these are transaction-level locks.
+    // When this transaction commits or rolls back, PostgreSQL automatically releases them. 
+    // We don't need to release them manually.
 
     // Get all tasks belonging to this user.
     const existingResult = await client.query(
@@ -328,6 +250,9 @@ export async function saveBoardOrder(userId, columns) {
        FOR UPDATE`,
       [userId]
     );
+    // FOR UPDATE This is a PostgreSQL row-level locking mechanism. It locks the matching task records until the current transaction finishes. 
+    // For example, while this transaction is saving the board arrangement, another transaction cannot independently update or 
+    // delete those locked task rows. This helps protect the records while we're validating and modifying their arrangement.
 
     const existingIds = existingResult.rows.map((task) => task.id);
 

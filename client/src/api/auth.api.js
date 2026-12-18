@@ -1,10 +1,7 @@
 import api from "./axios.js";
 
 export async function registerUser(userData) {
-  const response = await api.post(
-    "/auth/register",
-    userData
-  );
+  const response = await api.post("/auth/register", userData);
 
   return response.data;
 }
@@ -40,8 +37,8 @@ export async function updateProfile(name) {
 
 export async function changePassword(currentPassword, newPassword) {
   const response = await api.patch("/auth/change-password", {
-    currentPassword,
-    newPassword,
+  currentPassword: currentPassword,
+  newPassword: newPassword
   });
 
   return response.data;
